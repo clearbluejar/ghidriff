@@ -335,7 +335,7 @@ SEED_MATCH_TYPES = ('SymbolsHash', 'ExactBytesFunctionHasher', 'ExactInstruction
 
 
 def correlate_bsim(matches, p1, p2, p1_matches, p2_matches, monitor, logger=None, p1_addr_set=None, p2_addr_set=None,
-                   enabled=True, max_external_pairs=0, max_pairs=0, timeout=0, accept_seeds=True) -> dict:
+                   enabled=True, max_external_pairs=0, max_pairs=0, timeout=0, accept_seeds=False) -> dict:
     """
     Match functions with BSim and add them to matches as 'BSIM'.
     max_external_pairs: only when max_pairs is unavailable (Ghidra internals changed), skip BSIM when
@@ -344,8 +344,9 @@ def correlate_bsim(matches, p1, p2, p1_matches, p2_matches, monitor, logger=None
         whose feature vectors make the most pairs (externals share one) are left out of BSIM until the rest fit.
         0 = no limit
     timeout: seconds before BSIM is cancelled; the matches it has accepted by then are kept. 0 = no limit
-    accept_seeds: seed BSIM with the SEED_MATCH_TYPES matches (only the externals among them are BSIM nodes,
-        unless --bsim-full). ghidriff 0.6 to 1.0 never accepted them: the accept loop ran over the wrong match set.
+    accept_seeds: (experimental) seed BSIM with the SEED_MATCH_TYPES matches (only the externals among them are
+        BSIM nodes, unless --bsim-full). ghidriff 0.6 to 1.0 never accepted them: the accept loop ran over the wrong
+        match set. Off by default: on stripped minor updates seeded BSIM mis-pairs small lookalike functions (#175).
     Returns a report of what BSIM did, kept in the diff's stats.
     """
 
