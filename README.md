@@ -229,8 +229,9 @@ BSIM Options:
                         vector) make hundreds of millions of pairs. Above the bound, the functions whose vectors make the
                         most pairs are left out of BSIM. 0 = no limit (default: 25000000)
   --bsim-accept-seeds, --no-bsim-accept-seeds
-                        Seed BSIM with the symbol and exact matches found before it (externals only, unless --bsim-full).
-                        --no-bsim-accept-seeds lets BSIM choose all its seeds, as ghidriff 1.0 did (default: True)
+                        Experimental: seed BSIM with the symbol and exact matches found before it (externals only, unless
+                        --bsim-full). Off by default: on stripped minor updates it can mis-pair small lookalike functions
+                        (ghidriff #175) (default: False)
   --bsim-timeout BSIM_TIMEOUT
                         Seconds before BSIM is stopped; the matches it accepted by then are kept. 0 = no limit (default:
                         1800)

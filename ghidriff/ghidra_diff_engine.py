@@ -83,7 +83,7 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
             bsim_max_external_pairs: int = 25_000_000,
             bsim_max_pairs: int = 25_000_000,
             bsim_timeout: int = 1800,
-            bsim_accept_seeds: bool = True,
+            bsim_accept_seeds: bool = False,
             max_one_to_many_bucket: int = 100,
             gdts: list = None,
             base_address: int = None,
@@ -364,9 +364,10 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
                                 'feature vectors, so thousands of identical small functions (or externals, which share one vector) '
                                 'make hundreds of millions of pairs. Above the bound, the functions whose vectors make the most pairs '
                                 'are left out of BSIM. 0 = no limit')
-        group.add_argument('--bsim-accept-seeds', default=True, action=argparse.BooleanOptionalAction,
-                           help='Seed BSIM with the symbol and exact matches found before it (externals only, unless '
-                                '--bsim-full). --no-bsim-accept-seeds lets BSIM choose all its seeds, as ghidriff 1.0 did')
+        group.add_argument('--bsim-accept-seeds', default=False, action=argparse.BooleanOptionalAction,
+                           help='Experimental: seed BSIM with the symbol and exact matches found before it (externals only, '
+                                'unless --bsim-full). Off by default: on stripped minor updates it can mis-pair small '
+                                'lookalike functions (ghidriff #175)')
         group.add_argument('--bsim-timeout', type=int, default=1800,
                            help='Seconds before BSIM is stopped; the matches it accepted by then are kept. 0 = no limit')
         group.add_argument('--bsim-max-external-pairs', type=int, default=25_000_000,

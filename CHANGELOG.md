@@ -37,14 +37,6 @@ from 1.0.0 on the same inputs.
   vectors make the most pairs are left out of BSim. `--bsim-timeout` (default 1800 s) stops it and
   keeps the matches accepted so far. `--bsim-max-external-pairs` now applies only when the bound
   cannot be (BSim internals changed in a later Ghidra).
-- **BSim is seeded with the matches found before it.** ghidriff builds seed matches for BSim from
-  the symbol and exact matches, but since 0.6.0 the loop that accepts them ran over the wrong
-  match set, so BSim always chose its own seeds. They are now accepted (only the externals are BSim
-  functions, unless `--bsim-full`). On functions whose names were hidden from the matchers (10% of
-  the symbol matches of linkd, Reminders and Mail.framework), BSim's wrong matches fell from 42 to
-  30 and its right ones rose from 401 to 420, in the same or less time. It changes which functions
-  BSim pairs, so modified functions differ on most binaries. `--no-bsim-accept-seeds` restores the
-  1.0 behaviour. BSim matches do not include the accepted seeds.
 - **Large one-to-many buckets are no longer paired.** StructuralGraphHash and
   BulkBasicBlockMnemonicHash paired every function in a bucket with every other: 33 million pairs
   on Mail.framework. A bucket with more than `--max-one-to-many-bucket` (default 100) functions on
@@ -69,6 +61,11 @@ from 1.0.0 on the same inputs.
 - `stats.ambiguous_modified_len` and `ambiguous_match: true` on modified entries that share an old
   or new function with another entry (a one-to-many match).
 - Ghidra 12.2 support. CI runs on Ghidra 12.0.4, 12.1.4 and 12.2.
+- `--bsim-accept-seeds` (experimental, off): seed BSim with the symbol and exact matches found before
+  it, as ghidriff always meant to. Since 0.6.0 the loop that accepts them ran over the wrong match
+  set, so BSim chose all its seeds itself; that stays the default. Seeded BSim made fewer wrong
+  matches on functions whose names were hidden from the matchers (major macOS updates), but on a
+  stripped iOS minor update it paired small lookalike functions wrongly (#175).
 - `make test-gold` (`tests/test_gold_cases.py`): known fixes on real binary pairs, each diffed without and
   with `--pcode-gate`, with a report per case (in modified, diff_type, change class, constant deltas,
   pairs surfaced and dropped, seconds). CI runs two iOS kext fixes from ghidriff-test-data
