@@ -12,7 +12,7 @@ gate surfaced or dropped, seconds) is written to GHIDRIFF_GOLD_REPORT (default g
 temporary directory) and printed.
 
 A case:
-    {"name": "CVE-... Component",
+    {"name": "Component: kind of change",
      "old": "path", "new": "path",                  relative to the cases file
      "binary": "name",                               optional: input file name (default: the old file's name)
      "project": "path",                              optional: an analyzed Ghidra project directory, cloned

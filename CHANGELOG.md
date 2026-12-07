@@ -68,9 +68,9 @@ from 1.0.0 on the same inputs.
   stripped iOS minor update it paired small lookalike functions wrongly (#175).
 - `make test-gold` (`tests/test_gold_cases.py`): known fixes on real binary pairs, each diffed without and
   with `--pcode-gate`, with a report per case (in modified, diff_type, change class, constant deltas,
-  pairs surfaced and dropped, seconds). CI runs two iOS kext fixes from ghidriff-test-data
-  (CVE-2026-112554 IOStorageFamily, CVE-2026-112477 IOSurface) and the synthetic operand fixture; more
-  cases can live in a local, gitignored file (`GHIDRIFF_GOLD_CASES`).
+  pairs surfaced and dropped, seconds). CI runs real binary pairs from ghidriff-test-data (two iOS
+  kexts with same-size changes, and an iOS dylib with a change inside a switch case) and the synthetic
+  operand fixture; more cases can live in a local, gitignored file (`GHIDRIFF_GOLD_CASES`).
 - `stats.bsim`: what BSim did (`status` ran, cut, timeout or skipped; candidate pairs; functions left
   out; time per phase) and `stats.one_to_many_capped`: the buckets matched as a group, per correlator.
 

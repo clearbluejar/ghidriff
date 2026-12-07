@@ -1,6 +1,6 @@
 [
  {
-  "name": "CVE-2026-112554 IOStorageFamily (iOS 24A446 to 24B119)",
+  "name": "IOStorageFamily same-size change (iOS 24A446 to 24B119)",
   "old": "../data/bins/com.apple.iokit.IOStorageFamily.iPhone13_3.24A446",
   "new": "../data/bins/com.apple.iokit.IOStorageFamily.iPhone13_3.24B119",
   "binary": "com.apple.iokit.IOStorageFamily",
@@ -18,7 +18,7 @@
   }
  },
  {
-  "name": "CVE-2026-112477 IOSurface (iOS 24A446 to 24B119)",
+  "name": "IOSurface same-size change (iOS 24A446 to 24B119)",
   "old": "../data/bins/com.apple.iokit.IOSurface.iPhone13_3.24A446",
   "new": "../data/bins/com.apple.iokit.IOSurface.iPhone13_3.24B119",
   "binary": "com.apple.iokit.IOSurface",
@@ -35,7 +35,7 @@
   }
  },
  {
-  "name": "CVE-2026-112688 CoreMedia (iOS 24A446 to 24B119)",
+  "name": "CoreMedia change inside a switch case (iOS 24A446 to 24B119)",
   "old": "../data/bins/CoreMedia.iPhone13_3.24A446",
   "new": "../data/bins/CoreMedia.iPhone13_3.24B119",
   "binary": "CoreMedia",
