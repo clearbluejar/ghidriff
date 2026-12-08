@@ -22,8 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # This workflow can be matrixed against multiple Python versions if desired. eg. [3.7, 3.8, 3.9, "3.10"]
-        python-version: [ '3.11' ]
+        # the wheel is pure Python; build with the version the CI images and lint use
+        python-version: [ '3.13' ]
 
     steps:
       # Get the code from the repository to be linted, packaged, and pushed
