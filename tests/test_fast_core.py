@@ -220,9 +220,11 @@ def test_ambiguous_matches_are_flagged():
 
 
 def test_build_commit_is_reported_for_a_checkout():
+    import ghidriff
     from ghidriff.utils import get_build_commit
 
     commit = get_build_commit()
-    # this test runs from a git checkout (CI and development); an sdist has no commit
-    if (Path(__file__).parent.parent / '.git').exists():
+    # a commit is reported when ghidriff itself is imported from a git checkout (CI, development); an installed
+    # package from PyPI has none, even when these tests run from a checkout
+    if (Path(ghidriff.__file__).parent.parent / '.git').exists():
         assert commit is not None and len(commit) == 40 and set(commit) <= set('0123456789abcdef')
