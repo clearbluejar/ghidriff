@@ -23,16 +23,16 @@ jobs:
     strategy:
       matrix:
         # This workflow can be matrixed against multiple Python versions if desired. eg. [3.7, 3.8, 3.9, "3.10"]
-        python-version: [ 3.8 ]
+        python-version: [ '3.11' ]
 
     steps:
       # Get the code from the repository to be linted, packaged, and pushed
       - name: Get Repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       # Setup the Python environment
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -47,10 +47,10 @@ jobs:
       # Ensure the objects were packaged correctly and there wasn't an issue with
       # the compilation or packaging process.
       - name: Check Objects
-        if: startsWith(github.ref, 'refs/tags')
         run: twine check dist/*
 
       # If this commit is the result of a Git tag, push the wheel and tar packages
-      # to the PyPi registry
-      - name: Publish to PyPI        
+      # to the PyPi registry (a manual run on a branch only builds and checks)
+      - name: Publish to PyPI
+        if: startsWith(github.ref, 'refs/tags')
         run: twine upload --repository-url https://upload.pypi.org/legacy/ -u __token__ -p ${{ secrets.PYPI_API_TOKEN }} --skip-existing --verbose dist/*

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-08)
 
 Most of this release is about arm64e (Apple) binaries: finding changes that were missed, and
 making the emitted diff readable.
