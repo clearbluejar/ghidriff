@@ -1660,9 +1660,10 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
                 self.logger.debug(f'pcode hash failed for {sym} {sym2}: {ex}')
                 continue
 
-            change_class, deltas = classify_pair(old_toks, new_toks)
-            self.pcode_pairs[key] = {'hash': [hash_tokens(old_toks), hash_tokens(new_toks)],
-                                     'change_class': change_class, 'const_deltas': deltas}
+            hashes = [hash_tokens(old_toks), hash_tokens(new_toks)]
+            # most pairs are unchanged: equal hashes settle it without rebuilding the token texts
+            change_class, deltas = ('same', []) if hashes[0] == hashes[1] else classify_pair(old_toks, new_toks)
+            self.pcode_pairs[key] = {'hash': hashes, 'change_class': change_class, 'const_deltas': deltas}
 
             if old_counts[key[0]] > 1 or new_counts[key[1]] > 1:
                 continue

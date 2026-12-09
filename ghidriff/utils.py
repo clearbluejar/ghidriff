@@ -104,14 +104,17 @@ def get_method(obj, name: str):
 
 # compiler-generated block names carry a per-build sequence number:
 # ___foo_block_invoke.339, ___foo_block_invoke_2.12, ___block_literal_global.89, ___Block_byref_object_copy_.79
-_SEQUENCE_SUFFIX_RE = re.compile(r'(block_invoke(?:_\d+)?|block_literal_global|Block_byref_object_(?:copy|dispose)_)(?:\.\d+)+')
+_SEQUENCE_SUFFIX_RE = re.compile(r'(block_invoke(?:_\d+)?|block_literal_global|block_descriptor_tmp|'
+                                 r'Block_byref_object_(?:copy|dispose)_)(?:\.\d+)+')
 # compiler-outlined helpers are renumbered between builds (_OUTLINED_FUNCTION_1 -> _OUTLINED_FUNCTION_2)
 _OUTLINED_RE = re.compile(r'(_OUTLINED_FUNCTION_)\d+')
+# libc++ tags inline functions with its version ([abi:ne210106] -> [abi:fe220106])
+_ABI_TAG_RE = re.compile(r'\[abi:[^\]]*\]')
 
 
 def stable_symbol_name(name: str) -> str:
     """A symbol name without the parts the compiler renumbers from build to build."""
-    return _SEQUENCE_SUFFIX_RE.sub(r'\1', _OUTLINED_RE.sub(r'\1#', name))
+    return _ABI_TAG_RE.sub('[abi:#]', _SEQUENCE_SUFFIX_RE.sub(r'\1', _OUTLINED_RE.sub(r'\1#', name)))
 
 
 def get_build_commit():

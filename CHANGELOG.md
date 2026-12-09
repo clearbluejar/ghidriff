@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Changed
+
+- `--pcode-gate` is 3 to 4 times faster. An instruction's p-code is read from Ghidra as one string and
+  parsed, instead of with a Java call per op and varnode. On 65 binaries from an OS update, the gate added
+  137% to diff time; it now adds 41%.
+- `--pcode-gate` no longer surfaces a pair whose only difference is a call, branch or reference that one
+  side's analysis resolved and the other's left on a bare address or an unnamed external (`unresolved`
+  in `pcode_dropped`): the analyses differ, not the code. Names a toolchain renumbers are masked too:
+  libc++ `[abi:…]` tags, `__block_descriptor_tmp.N`, Swift merged functions (`…Tm`), and
+  `objc_claimAutoreleasedReturnValue` for `objc_retainAutoreleasedReturnValue`. On the same binaries the
+  gate surfaces 46% fewer pairs, and every fix in the gold cases is still found.
+
 ### Fixed
 
 - `--pcode-gate` sees changes in where control goes. A branch now hashes by the block it reaches, and a

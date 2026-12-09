@@ -1,6 +1,7 @@
 import pytest
 
-from ghidriff.pcode_hash import Token, classify_pair, hash_tokens, shift_deltas, _clean_name, _clean_string, _PH
+from ghidriff.pcode_hash import (Token, PcodeHasher, classify_pair, hash_tokens, shift_deltas, _clean_name,
+                                 _clean_string, _PH, _SY)
 
 
 pytestmark = pytest.mark.fast
@@ -8,6 +9,10 @@ pytestmark = pytest.mark.fast
 
 def tok(template, *consts):
     return Token(template, tuple(consts))
+
+
+def call(target):
+    return Token(f'CALL  = {_SY}', (), (target,))
 
 
 def test_identical_pair_is_same():
@@ -57,6 +62,48 @@ def test_structure_change_is_code():
     assert classify_pair(a, b) == ('code', [])
 
 
+def test_unresolved_target_on_one_side_is_unresolved():
+    # one build's analysis named the callee, the other's left the call on a bare address
+    a = [call('X:_pthread_mutex_lock'), tok('RETURN  = ')]
+    b = [call('A'), tok('RETURN  = ')]
+    assert classify_pair(a, b) == ('unresolved', [])
+    assert hash_tokens(a) != hash_tokens(b)
+
+
+def test_call_to_another_function_is_code():
+    a = [call('F:_set_group'), call('F:_set_user')]
+    b = [call('F:_set_user'), call('F:_set_group')]
+    assert classify_pair(a, b) == ('code', [])
+    # an unnamed callee by its match, and one with none
+    assert classify_pair([call('F@100003f20')], [call('F@?')]) == ('code', [])
+
+
+def test_unresolved_target_does_not_hide_a_constant_change():
+    a = [call('X:_foo'), tok(f'INT_LESS u0:1 = r0:8 {_PH}', (0x48, 8, 'cmp'))]
+    b = [call('A'), tok(f'INT_LESS u0:1 = r0:8 {_PH}', (0x24, 8, 'cmp'))]
+    assert classify_pair(a, b) == ('compare', [(0x48, 0x24)])
+
+
+def test_token_text_puts_symbols_and_constants_in_order():
+    t = Token(f'STORE  = c433:8 M[{_SY}]:8 {_PH} {_SY}:8', ((0x10, 8, 'str'),), ('D:_g', 'S:hello'))
+    assert t.text() == 'STORE  = c433:8 M[D:_g]:8 #10:8 S:hello:8'
+
+
+def test_parse_pcode():
+    text = ('[(unique, 0x74000, 8) COPY (register, 0x40a0, 8), (register, 0x8, 8) INT_ADD (register, 0x8, 8) , '
+            '(const, 0xffffffffffffffe0, 8),  ---  CALL (ram, 0x18498c374, 8)]')
+    assert PcodeHasher._parse_pcode(text) == [
+        ['COPY', ('unique', 0x74000, 8), [('register', 0x40a0, 8)]],
+        ['INT_ADD', ('register', 0x8, 8), [('register', 0x8, 8), ('const', 0xffffffffffffffe0, 8)]],
+        ['CALL', None, [('ram', 0x18498c374, 8)]]]
+    assert PcodeHasher._parse_pcode('[]') == []
+    assert PcodeHasher._parse_pcode('[ ---  STORE (const, 0x1b1, 8) , null , (register, 0x0, 8)]') == [
+        ['STORE', None, [('const', 0x1b1, 8), None, ('register', 0x0, 8)]]]
+    # anything it does not account for sends the instruction back to Java, op by op
+    assert PcodeHasher._parse_pcode('[(over::lay, 0x10, 8) COPY (register, 0x8, 8)]') is None
+    assert PcodeHasher._parse_pcode('(register, 0x8, 8) COPY (register, 0x8, 8)') is None
+
+
 def test_shift_needs_two_functions():
     one = [('const', [(0x3dd0, 0x3dfc)])]
     assert shift_deltas(one) == set()
@@ -86,6 +133,22 @@ def test_outlined_function_renumbering_is_masked():
     assert _clean_name('_OUTLINED_FUNCTION_5') == '_OUTLINED_FUNCTION_#'
     # other short numeric suffixes keep their meaning
     assert _clean_name('_foo_2') != _clean_name('_foo_3')
+
+
+def test_toolchain_renamings_are_masked():
+    # libc++ version tags, block descriptor numbering, Swift merged functions, the ARC call newer SDKs emit
+    assert _clean_name('length_error[abi:nqe210106]') == _clean_name('length_error[abi:fqe220106]')
+    assert _clean_name('__block_descriptor_tmp.14') == _clean_name('__block_descriptor_tmp.17')
+    assert _clean_name('___swift_project_boxed_opaque_existential_1Tm') == \
+        _clean_name('___swift_project_boxed_opaque_existential_1')
+    assert _clean_name('_objc_claimAutoreleasedReturnValue') == _clean_name('_objc_retainAutoreleasedReturnValue')
+    # a C function ending in Tm keeps its name
+    assert _clean_name('_mktimeTm') != _clean_name('_mktime')
+
+
+def test_unnamed_external_is_unresolved():
+    assert classify_pair([call('X:_pthread_mutex_lock')], [call(f"X:{_clean_name('EXT_FUN_00001234')}")]) == \
+        ('unresolved', [])
 
 
 def test_block_sequence_suffixes_are_masked_whatever_their_length():
