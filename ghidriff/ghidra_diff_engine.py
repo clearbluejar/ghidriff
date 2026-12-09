@@ -1618,19 +1618,30 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
         """
 
         from .pcode_hash import PcodeHasher, hash_tokens, classify_pair, shift_deltas, NOISE_CLASSES, U64
+        from .bsim import SEED_MATCH_TYPES
 
         start = time()
         self.pcode_pairs = {}
         self.pcode_surfaced = set()
         self.pcode_dropped = Counter()
 
-        hasher1 = PcodeHasher(p1)
-        hasher2 = PcodeHasher(p2)
-        candidates = []
-
         # an address in several matches (one stub matched to many) is an ambiguous match, not a change
         old_counts = Counter(str(sym.address) for sym, _, _ in matched)
         new_counts = Counter(str(sym2.address) for _, sym2, _ in matched)
+
+        # unnamed functions are told apart by their 1:1 match: both sides of a match get its old address. Only
+        # symbol and exact matches: a fuzzy match between two lookalikes would make an unchanged call look changed
+        old_ids, new_ids = {}, {}
+        for sym, sym2, match_types in matched:
+            old_addr, new_addr = str(sym.address), str(sym2.address)
+            if old_counts[old_addr] == 1 and new_counts[new_addr] == 1 and \
+                    any(match_type in SEED_MATCH_TYPES for match_type in match_types):
+                old_ids[old_addr] = old_addr
+                new_ids[new_addr] = old_addr
+
+        hasher1 = PcodeHasher(p1, old_ids)
+        hasher2 = PcodeHasher(p2, new_ids)
+        candidates = []
 
         for sym, sym2, match_types in matched:
             key = (str(sym.address), str(sym2.address))

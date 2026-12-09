@@ -11,6 +11,9 @@ Ported from the patch-diffing prototype (pcode_hash.py) with these changes:
   - `.N` suffixes are stripped from block_invoke / block_literal_global names
   - each token keeps its constants separately so a pair can be classified
     (classify_pair) instead of only compared
+  - a branch keeps the block it reaches (its index in the function), and a call to an
+    unnamed function the identity its 1:1 match gives it, so a change in where control
+    goes shows even when every instruction stays the same
 """
 
 import bisect
@@ -83,11 +86,18 @@ class Token:
 class PcodeHasher:
     """Per-program hasher; caches symbol tokens across functions."""
 
-    def __init__(self, program: 'ghidra.program.model.listing.Program'):
+    def __init__(self, program: 'ghidra.program.model.listing.Program', function_ids: dict = None):
+        """
+        function_ids: {entry address: identity} for functions without a name of their own. A call or reference to
+        one hashes by its identity, which a 1:1 match makes the same on both sides; without one, as unnamed.
+        """
         from ghidra.program.model.block import BasicBlockModel
         from ghidra.program.model.pcode import PcodeOp
+        from ghidra.program.model.symbol import SourceType
 
         self.PcodeOp = PcodeOp
+        self.DEFAULT = SourceType.DEFAULT
+        self.function_ids = function_ids
         self.prog = program
         self.fm = program.getFunctionManager()
         self.listing = program.getListing()
@@ -148,6 +158,9 @@ class PcodeHasher:
                     if thunked is not None:
                         func = thunked
                 tok = ('X:' if func.isExternal() else 'F:') + _clean_name(func.getName())
+                if self.function_ids is not None and not func.isExternal() and func.getSymbol().getSource() == self.DEFAULT:
+                    # FUN_<address> names every unnamed function alike: a swap between two would not show
+                    tok = 'F@' + self.function_ids.get(str(func.getEntryPoint()), '?')
             else:
                 data = self.listing.getDataAt(addr)
                 if data is not None and data.hasStringValue():
@@ -194,6 +207,9 @@ class PcodeHasher:
             block = it.next()
             raw_blocks.append((block.getMinAddress().getOffset() & U64, block))
         raw_blocks.sort(key=lambda x: x[0])
+        # a branch hashes by the block it reaches (its index in address order), so a retargeted jump shows
+        body = func.getBody()
+        block_starts = [start for start, _ in raw_blocks]
 
         ren = {}
         toks = []
@@ -220,7 +236,10 @@ class PcodeHasher:
             space = vn.getAddress().getAddressSpace()
             if vn.isAddress() and space.isMemorySpace():
                 if pos == 0 and opc in self.branchy:
-                    return 'L'
+                    target = vn.getAddress()
+                    if body.contains(target):
+                        return f'L{bisect.bisect_right(block_starts, target.getOffset() & U64) - 1}'
+                    return 'J:' + self.symtok(target)
                 if pos == 0 and opc in self.cally:
                     return self.symtok(vn.getAddress())
                 return 'M[' + self.symtok(vn.getAddress()) + f']:{size}'

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `--pcode-gate` sees changes in where control goes. A branch now hashes by the block it reaches, and a
+  call to an unnamed function by its 1:1 match; before, a retargeted branch, or two calls swapped between
+  unnamed functions, changed nothing the gate hashed, and the pair was never diffed.
+  `tests/fixtures/ctrlflow` covers both, with and without symbols, and recompiled reorderings.
+
 ## 1.1.0 (2026-12-08)
 
 Most of this release is about arm64e (Apple) binaries: finding changes that were missed, and
