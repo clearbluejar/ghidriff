@@ -48,9 +48,18 @@ _SLOT = re.compile('([\x1e\x1f])')
 # symbol tokens for an address nothing is known about (no function, string, named symbol or pointer), or an
 # external function the loader left unnamed
 _UNRESOLVED = {'A', 'J:A', 'P>A', 'X:EXT_FUN_#'}
+# the label Ghidra gives a string it did not define as data (u_Name, s_Name), or MSVC's name for a string
+# literal (??_C@...)
+_STRING_LABEL = re.compile(r'^D:(?:[us]_|\?\?_C@)')
 # callees one build calls where the other calls an equivalent: Swift merges lookalike functions into one
 # taking an extra argument (fooTm), and newer SDKs replace objc_retainAutoreleasedReturnValue with claim
 _SWIFT_MERGED = re.compile(r'^(.*swift.*|_*\$s.*)Tm$')
+# Windows WPP trace helpers are generated per format signature and renamed between builds (WPP_SF_l -> WPP_SF_L)
+_WPP_HELPER = re.compile(r'^(WPP_(?:RECORDER_)?SF_)\w*$')
+# Itanium (_Z), Swift ($s) and MSVC (?) mangled names
+_MANGLED = re.compile(r'^(?:_{1,3}Z[NLKSTZ0-9]|_{0,3}\$s|\?)')
+# Ghidra names code shared by several switch cases after the first case it reaches (caseD_6 or caseD_4)
+_SWITCH_LABEL = re.compile(r'^(caseD|switchD|switchdataD)_\w+$')
 _EQUIVALENT_NAMES = {'_objc_claimAutoreleasedReturnValue': '_objc_retainAutoreleasedReturnValue',
                      'objc_claimAutoreleasedReturnValue': 'objc_retainAutoreleasedReturnValue'}
 
@@ -70,7 +79,8 @@ _PCODE_TOKEN = re.compile(r'\((\w+), 0x([0-9a-f]+), (\d+)\)|( ?[A-Z][A-Z0-9_]* )
 
 
 def _clean_name(name: str) -> str:
-    name = _SWIFT_MERGED.sub(r'\1', _EQUIVALENT_NAMES.get(name, name))
+    name = _EQUIVALENT_NAMES.get(name, name)
+    name = _SWITCH_LABEL.sub(r'\1_#', _WPP_HELPER.sub(r'\1#', _SWIFT_MERGED.sub(r'\1', name)))
     # sequence suffixes first: the hex-run mask would turn `.339` into `.#` but leave `.89`
     return _HEXRUN.sub('#', stable_symbol_name(name)).replace(_PH, ' ').replace(_SY, ' ')
 
@@ -175,6 +185,20 @@ class PcodeHasher:
         block = self.mem.getBlock(addr)
         return block is not None and 'got' in block.getName().lower()
 
+    def _canonical_name(self, addr, name: str) -> str:
+        """
+        The least of the names at an address. A linker that folds identical functions or data (MSVC /OPT:ICF)
+        keeps one copy under several names, and which of them is primary changes from build to build. A mangled
+        name is kept beside its demangled one and carries what demangling drops (libc++ ABI tags), so it is
+        only used when the address has no other name.
+        """
+        names = {_clean_name(name)}
+        for sym in self.st.getSymbols(addr):
+            if sym.getSource() != self.DEFAULT:
+                names.add(_clean_name(sym.getName()))
+        plain = {n for n in names if not _MANGLED.match(n)}
+        return min(plain or names)
+
     def symtok(self, addr, depth: int = 0) -> str:
         """Relocation-invariant token for a memory address."""
         key = (str(addr), depth)
@@ -188,7 +212,10 @@ class PcodeHasher:
                     thunked = func.getThunkedFunction(True)
                     if thunked is not None:
                         func = thunked
-                tok = ('X:' if func.isExternal() else 'F:') + _clean_name(func.getName())
+                if func.isExternal():
+                    tok = 'X:' + _clean_name(func.getName())
+                else:
+                    tok = 'F:' + self._canonical_name(func.getEntryPoint(), func.getName())
                 if self.function_ids is not None and not func.isExternal() and func.getSymbol().getSource() == self.DEFAULT:
                     # FUN_<address> names every unnamed function alike: a swap between two would not show
                     tok = 'F@' + self.function_ids.get(str(func.getEntryPoint()), '?')
@@ -199,7 +226,7 @@ class PcodeHasher:
                 else:
                     sym = self.st.getPrimarySymbol(addr)
                     if sym is not None and str(sym.getSource()) != 'DEFAULT':
-                        tok = 'D:' + _clean_name(sym.getName())
+                        tok = 'D:' + self._canonical_name(addr, sym.getName())
                     elif data is not None and data.isPointer() and depth == 0:
                         value = data.getValue()
                         if value is not None:
@@ -481,6 +508,14 @@ class PcodeHasher:
         return toks
 
 
+def _analyses_differ(sa: str, sb: str) -> bool:
+    """Two symbol tokens for one address that differ only in what each side's analysis made of it."""
+    if sa in _UNRESOLVED or sb in _UNRESOLVED:
+        return True
+    # a string one side defined as data and the other only labeled
+    return (sa[:2] == 'S:' and bool(_STRING_LABEL.match(sb))) or (sb[:2] == 'S:' and bool(_STRING_LABEL.match(sa)))
+
+
 def hash_tokens(toks: List[Token]) -> str:
     if not toks:
         return 'EMPTY'
@@ -498,7 +533,8 @@ def classify_pair(old: List[Token], new: List[Token]) -> Tuple[str, list]:
                  functions share the delta (a fix inlined into its callers changes them all alike).
       'imm-id'   only wide immediates materialised by mov/movk differ (typed-malloc ids, PAC discriminators)
       'unresolved' only symbols differ, and each where one side's address resolves to nothing (a call,
-                 branch or reference the other side's analysis named): the analyses differ, not the code
+                 branch or reference the other side's analysis named) or to a string it only labeled:
+                 the analyses differ, not the code
       'code'     structure differs, or a call, branch or reference goes somewhere else
     'shift' is assigned later across the whole binary (see shift_deltas), to 'const' pairs only.
     const_deltas lists (old, new) for each differing constant.
@@ -510,7 +546,7 @@ def classify_pair(old: List[Token], new: List[Token]) -> Tuple[str, list]:
         return 'code', []
     for a, b in zip(old, new):
         for sa, sb in zip(a.syms, b.syms):
-            if sa != sb and sa not in _UNRESOLVED and sb not in _UNRESOLVED:
+            if sa != sb and not _analyses_differ(sa, sb):
                 return 'code', []
     deltas = []
     wide_only = True

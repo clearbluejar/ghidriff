@@ -1,7 +1,7 @@
 import pytest
 
 from ghidriff.pcode_hash import (Token, PcodeHasher, classify_pair, hash_tokens, shift_deltas, _clean_name,
-                                 _clean_string, _PH, _SY)
+                                 _clean_string, _MANGLED, _PH, _SY)
 
 
 pytestmark = pytest.mark.fast
@@ -68,6 +68,18 @@ def test_unresolved_target_on_one_side_is_unresolved():
     b = [call('A'), tok('RETURN  = ')]
     assert classify_pair(a, b) == ('unresolved', [])
     assert hash_tokens(a) != hash_tokens(b)
+
+
+def test_string_defined_on_one_side_only_is_unresolved():
+    # one analysis defined the wide string, the other only labeled it
+    a = [Token(f'COPY r0:8 = {_SY}:8', (), ('S:IncludeScope',))]
+    b = [Token(f'COPY r0:8 = {_SY}:8', (), ('D:u_IncludeScope',))]
+    assert classify_pair(a, b) == ('unresolved', [])
+    msvc = [Token(f'COPY r0:8 = {_SY}:8', (), ('D:??_C@_1BK@KMOEEMNF@?$AAI?$AAn@NNGAKEGL@',))]
+    assert classify_pair(a, msvc) == ('unresolved', [])
+    # two different strings are a change
+    c = [Token(f'COPY r0:8 = {_SY}:8', (), ('S:ExcludeScope',))]
+    assert classify_pair(a, c) == ('code', [])
 
 
 def test_call_to_another_function_is_code():
@@ -144,6 +156,19 @@ def test_toolchain_renamings_are_masked():
     assert _clean_name('_objc_claimAutoreleasedReturnValue') == _clean_name('_objc_retainAutoreleasedReturnValue')
     # a C function ending in Tm keeps its name
     assert _clean_name('_mktimeTm') != _clean_name('_mktime')
+    # Windows WPP trace helpers, per format signature
+    assert _clean_name('WPP_SF_l') == _clean_name('WPP_SF_L') == 'WPP_SF_#'
+    assert _clean_name('WPP_RECORDER_SF_qd') == _clean_name('WPP_RECORDER_SF_')
+    # the label Ghidra gives code that several switch cases share
+    assert _clean_name('caseD_6') == _clean_name('caseD_4')
+
+
+def test_mangled_names_are_recognized():
+    # a folded address is named by its least plain name; a mangled one keeps the ABI tags demangling drops
+    for name in ('__ZNKSt9type_infoeqB8nqe210106ERKS_', '_ZN3foo3barEv', '$s7Example3fooyyF', '?Foo@@YAXXZ'):
+        assert _MANGLED.match(name), name
+    for name in ('Zebra', '_Zap', '_main', 'AlpcpFreeBuffer', 'operator=='):
+        assert not _MANGLED.match(name), name
 
 
 def test_unnamed_external_is_unresolved():

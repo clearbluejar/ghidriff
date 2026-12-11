@@ -13,6 +13,12 @@
   libc++ `[abi:…]` tags, `__block_descriptor_tmp.N`, Swift merged functions (`…Tm`), and
   `objc_claimAutoreleasedReturnValue` for `objc_retainAutoreleasedReturnValue`. On the same binaries the
   gate surfaces 46% fewer pairs, and every fix in the gold cases is still found.
+- `--pcode-gate` handles Windows builds. A linker that folds identical functions or data (MSVC `/OPT:ICF`)
+  keeps one copy under several names, and which is primary changes between builds; the gate now names an
+  address by the least of its names. WPP trace helpers (`WPP_SF_*`), Ghidra's switch-case labels (`caseD_N`)
+  and a string one side defined and the other only labeled (`u_Name`, `??_C@…`) no longer count as changes,
+  and pairs matched by their decompiled C (`Decomp Match`) are not hashed. On ntoskrnl.exe
+  (10.0.22621.2792 to .2861) the gate surfaced 531 pairs and now surfaces 4; on afd.sys, 27 and now 2.
 
 ### Fixed
 

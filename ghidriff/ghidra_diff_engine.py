@@ -1647,6 +1647,10 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
             key = (str(sym.address), str(sym2.address))
             if key in self.pcode_pairs:
                 continue
+            # a decomp match pairs leftover functions whose decompiled C is the same: their instructions differ
+            # by construction, and the diff would show nothing
+            if 'Decomp Match' in match_types:
+                continue
 
             func = p1.functionManager.getFunctionAt(sym.address)
             func2 = p2.functionManager.getFunctionAt(sym2.address)
