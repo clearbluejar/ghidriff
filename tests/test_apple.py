@@ -90,7 +90,9 @@ def test_diff_ios_dylib_arm64(shared_datadir: Path):
                          max_section_funcs=args.max_section_funcs,
                          md_title=args.md_title)
 
-    assert len(pdiff['functions']['modified']) in [39, 41]
+    # by size and references; the p-code gate adds same-size changes on top
+    assert len([func for func in pdiff['functions']['modified'] if 'pcode' not in func['diff_type']]) in [39, 41]
+    assert len([func for func in pdiff['functions']['modified'] if 'pcode' in func['diff_type']]) <= 15
     assert len(pdiff['functions']['added']) in [6, 14]
     assert len(pdiff['functions']['deleted']) == 0
 

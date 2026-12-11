@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Behaviour changes
+
+- **The p-code gate is on by default** (`--no-pcode-gate` to turn it off). A matched function whose
+  size and references stayed the same was never compared, so a changed bound, a retargeted branch or
+  two swapped calls went unreported. The gate also diffs those pairs when their normalized p-code
+  changed. On 65 binaries from an OS update, it reports 25% more modified functions and adds 42% to
+  diff time (14% to a run that includes analysis). On the Windows test binaries it adds 2 functions to
+  afd.sys (12 to 14) and 4 to ntoskrnl.exe (6 to 10).
+
 ### Changed
 
 - `--pcode-gate` is 3 to 4 times faster. An instruction's p-code is read from Ghidra as one string and

@@ -94,7 +94,9 @@ def test_diff_afd_cve_2023_21768_gzf(shared_datadir: Path):
                          max_section_funcs=args.max_section_funcs,
                          md_title=args.md_title)
 
-    assert len(pdiff['functions']['modified']) == 12
+    # by size and references; the p-code gate adds same-size changes on top
+    assert len([func for func in pdiff['functions']['modified'] if 'pcode' not in func['diff_type']]) == 12
+    assert len([func for func in pdiff['functions']['modified'] if 'pcode' in func['diff_type']]) <= 4
     assert len(pdiff['functions']['added']) == 28
     assert len(pdiff['functions']['deleted']) == 0
 
@@ -189,8 +191,9 @@ def test_diff_afd_cve_2023_21768_gzf_with_one_nongzf(shared_datadir: Path):
     # The gzf was analyzed with Ghidra 10.4 and the other binary with the running Ghidra, so
     # modified/deleted counts grow with analysis drift on every Ghidra release. Assert what
     # holds regardless: the 12 real changes are found, every named function still matches,
-    # and only unnamed fragments that one analysis split out go unmatched.
-    assert len(pdiff['functions']['modified']) >= 12
+    # and only unnamed fragments that one analysis split out go unmatched. The p-code gate surfaces that
+    # drift too, so only pairs whose size or references changed are counted.
+    assert len([func for func in pdiff['functions']['modified'] if 'pcode' not in func['diff_type']]) >= 12
     assert len(pdiff['functions']['added']) == 28
     assert all(func['name'].startswith('FUN_') for func in pdiff['functions']['deleted'])
 

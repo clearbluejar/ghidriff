@@ -1,8 +1,8 @@
 """
 Control-flow-only changes (tests/fixtures/ctrlflow, rebuilt with build.sh): a bounds check moved or a branch
 retargeted around it, two calls swapped in the source or by swapping their targets, with and without symbols.
-Sizes and reference counts stay the same, so the default triage never diffs these pairs. --pcode-gate must find
-each one, and nothing for the unchanged control.
+Sizes and reference counts stay the same, so triage by size and references never diffs these pairs. The p-code
+gate must find each one, and nothing for the unchanged control.
 """
 from pathlib import Path
 
@@ -51,7 +51,7 @@ def test_control_flow_only_changes(tmp_path: Path):
             pdiff = d.diff_bins(BINS / f'ctrlflow.{old}', BINS / f'ctrlflow.{new}')
             modified = {f['old']['name']: f['diff_type'] for f in pdiff['functions']['modified']}
             if not gate or changed is None:
-                # the default triage only diffs pairs whose size or references changed
+                # without the gate, only pairs whose size or references changed are diffed
                 assert modified == {}, (old, new, gate, modified)
             else:
                 assert list(modified) == [changed], (old, new, modified)

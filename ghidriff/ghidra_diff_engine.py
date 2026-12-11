@@ -90,7 +90,7 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
             program_options: dict = None,
             decompiler_timeout: int = 60,
             emit_asm_diff: bool = False,
-            pcode_gate: bool = False,
+            pcode_gate: bool = True,
             switch_repair: bool = True,
             align_names: bool = False,
             align_unresolved: bool = False) -> None:
@@ -350,8 +350,10 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
         group.add_argument('--switch-repair', dest='switch_repair', default=True, action=argparse.BooleanOptionalAction,
                            help='Recover AArch64 switch tables Ghidra leaves unresolved (Spectre-hardened index), '
                                 'which otherwise truncate function bodies at the switch')
-        group.add_argument('--pcode-gate', dest='pcode_gate', action='store_true',
-                           help='Also diff same-size matched functions whose normalized p-code hash changed (adds pcode info and a "pcode" diff_type). Slower; experimental')
+        group.add_argument('--pcode-gate', dest='pcode_gate', default=True, action=argparse.BooleanOptionalAction,
+                           help='Also diff matched functions of the same size whose normalized p-code changed: a constant, '
+                                'branch target or callee changed in place (adds pcode info and a "pcode" diff_type). '
+                                '--no-pcode-gate diffs only pairs whose size or references changed, and is faster')
         group.add_argument('--gdt', action='append', help='Path to GDT file for analysis', default=[])
 
         group = parser.add_argument_group('BSIM Options')

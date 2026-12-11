@@ -89,4 +89,6 @@ def test_diff_ntoskrnl_decomp_unmatched(shared_datadir: Path):
 
     assert len(pdiff['functions']['added']) == 0
     assert len(pdiff['functions']['deleted']) == 0
-    assert len(pdiff['functions']['modified']) in [6, 33, 34, 35]  # Various modified across Ghidra vers
+    # by size and references; the p-code gate adds same-size changes on top
+    assert len([func for func in pdiff['functions']['modified'] if 'pcode' not in func['diff_type']]) in [6, 33, 34, 35]  # Various modified across Ghidra vers
+    assert len([func for func in pdiff['functions']['modified'] if 'pcode' in func['diff_type']]) <= 8
