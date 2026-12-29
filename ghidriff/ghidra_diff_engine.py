@@ -90,7 +90,7 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
             program_options: dict = None,
             decompiler_timeout: int = 60,
             emit_asm_diff: bool = False,
-            pcode_gate: bool = False,
+            pcode_gate: bool = True,
             switch_repair: bool = True,
             align_names: bool = False,
             align_unresolved: bool = False) -> None:
@@ -350,8 +350,10 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
         group.add_argument('--switch-repair', dest='switch_repair', default=True, action=argparse.BooleanOptionalAction,
                            help='Recover AArch64 switch tables Ghidra leaves unresolved (Spectre-hardened index), '
                                 'which otherwise truncate function bodies at the switch')
-        group.add_argument('--pcode-gate', dest='pcode_gate', action='store_true',
-                           help='Also diff same-size matched functions whose normalized p-code hash changed (adds pcode info and a "pcode" diff_type). Slower; experimental')
+        group.add_argument('--pcode-gate', dest='pcode_gate', default=True, action=argparse.BooleanOptionalAction,
+                           help='Also diff matched functions of the same size whose normalized p-code changed: a constant, '
+                                'branch target or callee changed in place (adds pcode info and a "pcode" diff_type). '
+                                '--no-pcode-gate diffs only pairs whose size or references changed, and is faster')
         group.add_argument('--gdt', action='append', help='Path to GDT file for analysis', default=[])
 
         group = parser.add_argument_group('BSIM Options')
@@ -1618,23 +1620,38 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
         """
 
         from .pcode_hash import PcodeHasher, hash_tokens, classify_pair, shift_deltas, NOISE_CLASSES, U64
+        from .bsim import SEED_MATCH_TYPES
 
         start = time()
         self.pcode_pairs = {}
         self.pcode_surfaced = set()
         self.pcode_dropped = Counter()
 
-        hasher1 = PcodeHasher(p1)
-        hasher2 = PcodeHasher(p2)
-        candidates = []
-
         # an address in several matches (one stub matched to many) is an ambiguous match, not a change
         old_counts = Counter(str(sym.address) for sym, _, _ in matched)
         new_counts = Counter(str(sym2.address) for _, sym2, _ in matched)
 
+        # unnamed functions are told apart by their 1:1 match: both sides of a match get its old address. Only
+        # symbol and exact matches: a fuzzy match between two lookalikes would make an unchanged call look changed
+        old_ids, new_ids = {}, {}
+        for sym, sym2, match_types in matched:
+            old_addr, new_addr = str(sym.address), str(sym2.address)
+            if old_counts[old_addr] == 1 and new_counts[new_addr] == 1 and \
+                    any(match_type in SEED_MATCH_TYPES for match_type in match_types):
+                old_ids[old_addr] = old_addr
+                new_ids[new_addr] = old_addr
+
+        hasher1 = PcodeHasher(p1, old_ids)
+        hasher2 = PcodeHasher(p2, new_ids)
+        candidates = []
+
         for sym, sym2, match_types in matched:
             key = (str(sym.address), str(sym2.address))
             if key in self.pcode_pairs:
+                continue
+            # a decomp match pairs leftover functions whose decompiled C is the same: their instructions differ
+            # by construction, and the diff would show nothing
+            if 'Decomp Match' in match_types:
                 continue
 
             func = p1.functionManager.getFunctionAt(sym.address)
@@ -1649,9 +1666,10 @@ class GhidraDiffEngine(GhidriffMarkdown, metaclass=ABCMeta):
                 self.logger.debug(f'pcode hash failed for {sym} {sym2}: {ex}')
                 continue
 
-            change_class, deltas = classify_pair(old_toks, new_toks)
-            self.pcode_pairs[key] = {'hash': [hash_tokens(old_toks), hash_tokens(new_toks)],
-                                     'change_class': change_class, 'const_deltas': deltas}
+            hashes = [hash_tokens(old_toks), hash_tokens(new_toks)]
+            # most pairs are unchanged: equal hashes settle it without rebuilding the token texts
+            change_class, deltas = ('same', []) if hashes[0] == hashes[1] else classify_pair(old_toks, new_toks)
+            self.pcode_pairs[key] = {'hash': hashes, 'change_class': change_class, 'const_deltas': deltas}
 
             if old_counts[key[0]] > 1 or new_counts[key[1]] > 1:
                 continue

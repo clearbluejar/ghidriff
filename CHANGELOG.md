@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+### Behaviour changes
+
+- **The p-code gate is on by default** (`--no-pcode-gate` to turn it off). A matched function whose
+  size and references stayed the same was never compared, so a changed bound, a retargeted branch or
+  two swapped calls went unreported. The gate also diffs those pairs when their normalized p-code
+  changed. On 65 binaries from an OS update, it reports 25% more modified functions and adds 42% to
+  diff time (14% to a run that includes analysis). On the Windows test binaries it adds 2 functions to
+  afd.sys (12 to 14) and 4 to ntoskrnl.exe (6 to 10).
+
+### Changed
+
+- `--pcode-gate` is 3 to 4 times faster. An instruction's p-code is read from Ghidra as one string and
+  parsed, instead of with a Java call per op and varnode. On 65 binaries from an OS update, the gate added
+  137% to diff time; it now adds 41%.
+- `--pcode-gate` no longer surfaces a pair whose only difference is a call, branch or reference that one
+  side's analysis resolved and the other's left on a bare address or an unnamed external (`unresolved`
+  in `pcode_dropped`): the analyses differ, not the code. Names a toolchain renumbers are masked too:
+  libc++ `[abi:…]` tags, `__block_descriptor_tmp.N`, Swift merged functions (`…Tm`), and
+  `objc_claimAutoreleasedReturnValue` for `objc_retainAutoreleasedReturnValue`. On the same binaries the
+  gate surfaces 46% fewer pairs, and every fix in the gold cases is still found.
+- `--pcode-gate` handles Windows builds. A linker that folds identical functions or data (MSVC `/OPT:ICF`)
+  keeps one copy under several names, and which is primary changes between builds; the gate now names an
+  address by the least of its names. WPP trace helpers (`WPP_SF_*`), Ghidra's switch-case labels (`caseD_N`)
+  and a string one side defined and the other only labeled (`u_Name`, `??_C@…`) no longer count as changes,
+  and pairs matched by their decompiled C (`Decomp Match`) are not hashed. On ntoskrnl.exe
+  (10.0.22621.2792 to .2861) the gate surfaced 531 pairs and now surfaces 4; on afd.sys, 27 and now 2.
+
+### Fixed
+
+- `--pcode-gate` sees changes in where control goes. A branch now hashes by the block it reaches, and a
+  call to an unnamed function by its 1:1 match; before, a retargeted branch, or two calls swapped between
+  unnamed functions, changed nothing the gate hashed, and the pair was never diffed.
+  `tests/fixtures/ctrlflow` covers both, with and without symbols, and recompiled reorderings.
+
 ## 1.1.0 (2026-12-08)
 
 Most of this release is about arm64e (Apple) binaries: finding changes that were missed, and

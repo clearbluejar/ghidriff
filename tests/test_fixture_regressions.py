@@ -34,6 +34,7 @@ def make_engine(tmp_path: Path, old_bin_path: Path, new_bin_path: Path, extra_ar
                                               engine_log_level=args.log_level,
                                               engine_file_log_level=args.file_log_level,
                                               no_symbols=True,
+                                              pcode_gate=args.pcode_gate,
                                               emit_asm_diff=args.emit_asm_diff)
     d.setup_project([old_bin_path, new_bin_path], args.project_location,
                     f'{args.project_name}-{old_bin_path.parent.name}-{new_bin_path.parent.name}', args.symbols_path)
@@ -83,10 +84,11 @@ def test_same_named_inputs_decompile_their_own_program(tmp_path: Path):
 def test_emit_asm_diff_is_address_normalized(tmp_path: Path):
     """
     --emit-asm-diff: present exactly on code-modified functions, no build addresses in it, and a
-    function that only moved between builds normalizes to the same instruction list.
+    function that only moved between builds normalizes to the same instruction list. Without the
+    p-code gate, so the one same-size change stays unreported and is checked through its asm.
     runs forked because each jpype jvm can only be initialized 1x
     """
-    d = make_engine(tmp_path, OLD_BIN, NEW_BIN, ['--emit-asm-diff'])
+    d = make_engine(tmp_path, OLD_BIN, NEW_BIN, ['--emit-asm-diff', '--no-pcode-gate'])
     pdiff = d.diff_bins(OLD_BIN, NEW_BIN)
     d.validate_diff_json(json.dumps(pdiff))
 

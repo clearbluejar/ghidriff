@@ -215,8 +215,10 @@ Engine Options:
   --switch-repair, --no-switch-repair
                         Recover AArch64 switch tables Ghidra leaves unresolved (Spectre-hardened index), which otherwise
                         truncate function bodies at the switch (default: True)
-  --pcode-gate          Also diff same-size matched functions whose normalized p-code hash changed (adds pcode info and a "pcode"
-                        diff_type). Slower; experimental (default: False)
+  --pcode-gate, --no-pcode-gate
+                        Also diff matched functions of the same size whose normalized p-code changed: a constant, branch
+                        target or callee changed in place (adds pcode info and a "pcode" diff_type). --no-pcode-gate diffs
+                        only pairs whose size or references changed, and is faster (default: True)
   --gdt GDT             Path to GDT file for analysis (default: [])
 
 BSIM Options:

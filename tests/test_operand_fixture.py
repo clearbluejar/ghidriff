@@ -1,7 +1,7 @@
 """
 Operand-only changes (tests/fixtures/operand, rebuilt with build.sh): a function whose only change
-is a constant keeps its size and its mnemonics, so the default triage never diffs it. --pcode-gate
-finds it, and must report nothing for the unchanged control.
+is a constant keeps its size and its mnemonics, so triage by size and references never diffs it. The
+p-code gate (on unless --no-pcode-gate) finds it, and must report nothing for the unchanged control.
 """
 from pathlib import Path
 import json
@@ -130,9 +130,8 @@ def test_structural_change_needs_no_gate(tmp_path: Path):
 @pytest.mark.forked
 def test_operand_only_change_is_missed_without_the_gate(tmp_path: Path):
     """
-    Documents the default: a same-size, same-mnemonic change is not diffed unless --pcode-gate is
-    on. If the gate becomes the default, flip this assertion.
+    Documents --no-pcode-gate: a same-size, same-mnemonic change is not diffed without the gate.
     runs forked because each jpype jvm can only be initialized 1x
     """
-    pdiff, _ = run_diff(tmp_path, 'const', [])
+    pdiff, _ = run_diff(tmp_path, 'const', ['--no-pcode-gate'])
     assert find_check(pdiff) is None
